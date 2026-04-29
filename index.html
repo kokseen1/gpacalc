@@ -93,18 +93,20 @@ const tableCard=document.getElementById('tableCard');
 
 function getAY(){const y=new Date().getFullYear();return new Date().getMonth()>=7?`${y}-${y+1}`:`${y-1}-${y}`;}
 
-function populateAY(){const base=Number(getAY().split('-')[0]);aySelect.innerHTML='';for(let i=0;i<4;i++){const ay=`${base-i}-${base-i+1}`;const opt=document.createElement('option');opt.value=ay;opt.textContent=`AY ${ay}`;aySelect.appendChild(opt);}aySelect.value=getAY();}
+function getAYFromURL(){const p=new URLSearchParams(location.search);return p.get('ay');}
+
+function populateAY(){const base=Number((getAYFromURL()||getAY()).split('-')[0]);aySelect.innerHTML='';for(let i=0;i<4;i++){const ay=`${base-i}-${base-i+1}`;const opt=document.createElement('option');opt.value=ay;opt.textContent=`AY ${ay}`;aySelect.appendChild(opt);}aySelect.value=getAYFromURL()||getAY();}
 
 async function loadModules(){const ay=aySelect.value;const res=await fetch(`https://api.nusmods.com/v2/${ay}/moduleInfo.json`);modules=await res.json();}
-aySelect.onchange=loadModules;
+aySelect.onchange=async()=>{await loadModules();render();};
 
 function encode(){const raw=selected.map(m=>`${m.moduleCode}:${m.grade||''}`).join(',');return LZString.compressToEncodedURIComponent(raw);}
 
 function decode(str){const d=LZString.decompressFromEncodedURIComponent(str);if(!d)return[];return d.split(',').map(x=>{const[a,b]=x.split(':');return{moduleCode:a,grade:b||null};});}
 
-function updateURL(){const u=new URL(window.location);u.searchParams.set('mods',encode());history.replaceState(null,'',u);}
+function updateURL(){const u=new URL(window.location);u.searchParams.set('mods',encode());u.searchParams.set('ay',aySelect.value);history.replaceState(null,'',u);}
 
-function loadFromURL(){const p=new URLSearchParams(location.search);const mods=p.get('mods');if(!mods)return;const d=decode(mods);selected=d.map(x=>{const f=modules.find(m=>m.moduleCode===x.moduleCode);return f?{...f,grade:x.grade}:null;}).filter(Boolean);}
+function loadFromURL(){const p=new URLSearchParams(location.search);const mods=p.get('mods');if(!mods)return false;const d=decode(mods);selected=d.map(x=>{const f=modules.find(m=>m.moduleCode===x.moduleCode);return f?{...f,grade:x.grade}:null;}).filter(Boolean);return true;}
 
 searchInput.addEventListener('input',()=>{
 const q=searchInput.value.toLowerCase();dropdown.innerHTML='';if(!q)return dropdown.classList.add('hidden');
@@ -140,7 +142,14 @@ function save(){localStorage.setItem('modules',JSON.stringify(selected));updateU
 
 function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('dark',document.documentElement.classList.contains('dark'));}
 
-(async()=>{if(localStorage.getItem('dark')==='true')document.documentElement.classList.add('dark');populateAY();await loadModules();loadFromURL();if(!selected.length)selected=JSON.parse(localStorage.getItem('modules')||'[]');render();})();
+(async()=>{
+if(localStorage.getItem('dark')==='true')document.documentElement.classList.add('dark');
+populateAY();
+await loadModules();
+const hasURL=loadFromURL();
+if(!hasURL){selected=JSON.parse(localStorage.getItem('modules')||'[]');}
+render();calc();updateURL();
+})();
 </script>
 
 <script>
