@@ -23,8 +23,6 @@
 
 <style>
   body { font-family: Inter, system-ui, -apple-system, sans-serif; }
-
-  /* smooth UI feel */
   * { transition: background-color .2s ease, color .2s ease, border-color .2s ease; }
 </style>
 </head>
@@ -95,19 +93,11 @@
   <!-- RIGHT PANEL -->
   <div class="space-y-6">
 
-    <!-- GPA CARD -->
-    <div class="bg-gradient-to-br from-nus to-orange-500 text-white rounded-2xl p-6 shadow-soft">
+    <!-- GPA CARD (STICKY) -->
+    <div class="sticky top-24 z-40 bg-gradient-to-br from-nus to-orange-500 text-white rounded-2xl p-6 shadow-soft">
       <div class="text-sm opacity-90">Current CAP</div>
       <div class="text-5xl font-bold mt-2" id="gpa">0.00</div>
       <div class="text-xs mt-2 opacity-80">Weighted by MCs</div>
-    </div>
-
-    <!-- TIPS CARD -->
-    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-4 shadow-soft">
-      <div class="font-semibold mb-2">Tip</div>
-      <div class="text-sm text-gray-600 dark:text-gray-300">
-        Add modules and select grades to simulate your CAP instantly.
-      </div>
     </div>
 
   </div>
