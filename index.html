@@ -59,7 +59,7 @@
             <th class="text-left p-3">Title</th>
             <th class="p-3">MC</th>
             <th class="p-3">Grade</th>
-            <th></th>
+            <th class="p-3"></th>
           </tr>
         </thead>
         <tbody id="moduleList"></tbody>
@@ -68,208 +68,85 @@
   </div>
 
   <div class="space-y-6">
-    <div data-gpa-card class="lg:sticky lg:top-24 fixed bottom-4 left-4 right-4 lg:relative lg:bottom-auto lg:left-auto lg:right-auto z-50 bg-gradient-to-br from-nus to-orange-500 text-white rounded-2xl p-5 shadow-soft">
-      <div class="flex items-center justify-between lg:block">
-        <div>
-          <div class="text-xs opacity-90">Current CAP</div>
-          <div class="text-3xl lg:text-5xl font-bold mt-1" id="gpa">0.00</div>
-        </div>
-        <div class="text-xs opacity-80 text-right lg:mt-2">Weighted by MCs</div>
+    <div data-gpa-card class="lg:sticky lg:top-24 fixed bottom-4 left-4 right-4 lg:relative z-50 bg-gradient-to-br from-nus to-orange-500 text-white rounded-2xl p-5 shadow-soft">
+      <div>
+        <div class="text-xs opacity-90">Current CAP</div>
+        <div class="text-3xl lg:text-5xl font-bold mt-1" id="gpa">0.00</div>
+        <div class="text-xs opacity-80 mt-2">Weighted by MCs</div>
       </div>
     </div>
   </div>
 </div>
 
 <script>
-let modules = [];
-let selected = [];
+let modules=[];
+let selected=[];
 
-const gradeMap = {
-  "A+": 5, "A": 5, "A-": 4.5,
-  "B+": 4, "B": 3.5, "B-": 3,
-  "C+": 2.5, "C": 2,
-  "D+": 1.5, "D": 1,
-  "F": 0
-};
+const gradeMap={"A+":5,"A":5,"A-":4.5,"B+":4,"B":3.5,"B-":3,"C+":2.5,"C":2,"D+":1.5,"D":1,"F":0};
 
-const searchInput = document.getElementById('search');
-const dropdown = document.getElementById('dropdown');
-const moduleList = document.getElementById('moduleList');
-const gpaDisplay = document.getElementById('gpa');
-const aySelect = document.getElementById('aySelect');
-const tableCard = document.getElementById('tableCard');
+const searchInput=document.getElementById('search');
+const dropdown=document.getElementById('dropdown');
+const moduleList=document.getElementById('moduleList');
+const gpaDisplay=document.getElementById('gpa');
+const aySelect=document.getElementById('aySelect');
+const tableCard=document.getElementById('tableCard');
 
-function getAY() {
-  const now = new Date();
-  const y = now.getFullYear();
-  return now.getMonth() >= 7 ? `${y}-${y+1}` : `${y-1}-${y}`;
-}
+function getAY(){const y=new Date().getFullYear();return new Date().getMonth()>=7?`${y}-${y+1}`:`${y-1}-${y}`;}
 
-function populateAY() {
-  const base = Number(getAY().split('-')[0]);
-  aySelect.innerHTML = '';
-  for (let i=0;i<4;i++) {
-    const ay = `${base-i}-${base-i+1}`;
-    const opt = document.createElement('option');
-    opt.value = ay;
-    opt.textContent = `AY ${ay}`;
-    aySelect.appendChild(opt);
-  }
-  aySelect.value = getAY();
-}
+function populateAY(){const base=Number(getAY().split('-')[0]);aySelect.innerHTML='';for(let i=0;i<4;i++){const ay=`${base-i}-${base-i+1}`;const opt=document.createElement('option');opt.value=ay;opt.textContent=`AY ${ay}`;aySelect.appendChild(opt);}aySelect.value=getAY();}
 
-async function loadModules() {
-  const ay = aySelect.value;
-  const res = await fetch(`https://api.nusmods.com/v2/${ay}/moduleInfo.json`);
-  modules = await res.json();
-}
+async function loadModules(){const ay=aySelect.value;const res=await fetch(`https://api.nusmods.com/v2/${ay}/moduleInfo.json`);modules=await res.json();}
+aySelect.onchange=loadModules;
 
-aySelect.onchange = loadModules;
+function encode(){const raw=selected.map(m=>`${m.moduleCode}:${m.grade||''}`).join(',');return LZString.compressToEncodedURIComponent(raw);}
 
-function encode() {
-  const raw = selected.map(m => `${m.moduleCode}:${m.grade || ''}`).join(',');
-  return LZString.compressToEncodedURIComponent(raw);
-}
+function decode(str){const d=LZString.decompressFromEncodedURIComponent(str);if(!d)return[];return d.split(',').map(x=>{const[a,b]=x.split(':');return{moduleCode:a,grade:b||null};});}
 
-function decode(str) {
-  const decompressed = LZString.decompressFromEncodedURIComponent(str);
-  if (!decompressed) return [];
-  return decompressed.split(',').map(x => {
-    const [code, grade] = x.split(':');
-    return { moduleCode: code, grade: grade || null };
-  });
-}
+function updateURL(){const u=new URL(window.location);u.searchParams.set('mods',encode());history.replaceState(null,'',u);}
 
-function updateURL() {
-  const encoded = encode();
-  const url = new URL(window.location);
-  url.searchParams.set('mods', encoded);
-  history.replaceState(null, '', url);
-}
+function loadFromURL(){const p=new URLSearchParams(location.search);const mods=p.get('mods');if(!mods)return;const d=decode(mods);selected=d.map(x=>{const f=modules.find(m=>m.moduleCode===x.moduleCode);return f?{...f,grade:x.grade}:null;}).filter(Boolean);}
 
-function loadFromURL() {
-  const params = new URLSearchParams(window.location.search);
-  const mods = params.get('mods');
-  if (!mods) return;
-  const decoded = decode(mods);
-  if (!decoded.length) return;
+searchInput.addEventListener('input',()=>{
+const q=searchInput.value.toLowerCase();dropdown.innerHTML='';if(!q)return dropdown.classList.add('hidden');
+modules.filter(m=>m.moduleCode.toLowerCase().includes(q)||m.title.toLowerCase().includes(q)).slice(0,8).forEach(m=>{
+const div=document.createElement('div');div.className='p-3 hover:bg-nus hover:text-white cursor-pointer';div.innerHTML=`<div class='font-semibold'>${m.moduleCode}</div><div class='text-xs opacity-70'>${m.title}</div>`;div.onclick=()=>add(m);dropdown.appendChild(div);
+});dropdown.classList.remove('hidden');});
 
-  selected = decoded.map(d => {
-    const full = modules.find(m => m.moduleCode === d.moduleCode);
-    return full ? {
-      moduleCode: full.moduleCode,
-      title: full.title,
-      moduleCredit: +full.moduleCredit,
-      grade: d.grade
-    } : null;
-  }).filter(Boolean);
-}
+function add(m){if(selected.find(x=>x.moduleCode===m.moduleCode))return;selected.push({...m,grade:null});save();render();}
+function remove(code){selected=selected.filter(x=>x.moduleCode!==code);save();render();}
+function setGrade(code,g){const m=selected.find(x=>x.moduleCode===code);if(!m)return;m.grade=g;save();calc();}
 
-searchInput.addEventListener('input', () => {
-  const q = searchInput.value.toLowerCase();
-  dropdown.innerHTML = '';
-  if (!q) return dropdown.classList.add('hidden');
+function render(){moduleList.innerHTML='';selected.forEach(m=>{
+const tr=document.createElement('tr');tr.className='border-t border-gray-200 dark:border-gray-800';
+tr.innerHTML=`
+<td class='p-3 font-semibold'>${m.moduleCode}</td>
+<td class='p-3 text-gray-600 dark:text-gray-300'>${m.title}</td>
+<td class='p-3 text-center'>${m.moduleCredit}</td>
+<td class='p-3 text-center'>
+<select onchange="setGrade('${m.moduleCode}',this.value)" class='bg-gray-100 dark:bg-gray-800 rounded-lg px-2 py-1'>
+<option value=''>-</option>
+${Object.keys(gradeMap).map(g=>`<option ${m.grade===g?'selected':''}>${g}</option>`).join('')}
+</select>
+</td>
+<td class='p-3 text-right relative'>
+<button onclick="remove('${m.moduleCode}')" class='absolute right-2 top-1/2 -translate-y-1/2 text-red-500 font-bold text-lg px-2'>✕</button>
+</td>`;
+moduleList.appendChild(tr);
+});calc();}
 
-  const results = modules
-    .filter(m => m.moduleCode.toLowerCase().includes(q) || m.title.toLowerCase().includes(q))
-    .slice(0, 8);
+function calc(){let p=0,m=0;selected.forEach(x=>{if(x.grade){p+=gradeMap[x.grade]*x.moduleCredit;m+=x.moduleCredit;}});gpaDisplay.textContent=m?(p/m).toFixed(2):"0.00";}
 
-  results.forEach(m => {
-    const div = document.createElement('div');
-    div.className = 'p-3 hover:bg-nus hover:text-white cursor-pointer';
-    div.innerHTML = `<div class='font-semibold'>${m.moduleCode}</div><div class='text-xs opacity-70'>${m.title}</div>`;
-    div.onclick = () => add(m);
-    dropdown.appendChild(div);
-  });
+function save(){localStorage.setItem('modules',JSON.stringify(selected));updateURL();}
 
-  dropdown.classList.remove('hidden');
-});
+function toggleDark(){document.documentElement.classList.toggle('dark');localStorage.setItem('dark',document.documentElement.classList.contains('dark'));}
 
-function add(m) {
-  if (selected.find(x=>x.moduleCode===m.moduleCode)) return;
-  selected.push({moduleCode:m.moduleCode,title:m.title,moduleCredit:+m.moduleCredit,grade:null});
-  save(); render();
-  dropdown.classList.add('hidden');
-  searchInput.value='';
-}
-
-function remove(code){
-  selected=selected.filter(x=>x.moduleCode!==code);
-  save();render();
-}
-
-function setGrade(code,g){
-  const m=selected.find(x=>x.moduleCode===code);
-  if(!m)return;
-  m.grade=g;
-  save();calc();
-}
-
-function render(){
-  moduleList.innerHTML='';
-  selected.forEach(m=>{
-    const tr=document.createElement('tr');
-    tr.className='border-t border-gray-200 dark:border-gray-800';
-    tr.innerHTML=`
-      <td class='p-3 font-semibold'>${m.moduleCode}</td>
-      <td class='p-3 text-gray-600 dark:text-gray-300'>${m.title}</td>
-      <td class='p-3 text-center'>${m.moduleCredit}</td>
-      <td class='p-3 text-center'>
-        <select onchange="setGrade('${m.moduleCode}',this.value)" class='bg-gray-100 dark:bg-gray-800 rounded-lg px-2 py-1'>
-          <option value=''>-</option>
-          ${Object.keys(gradeMap).map(g=>`<option ${m.grade===g?'selected':''}>${g}</option>`).join('')}
-        </select>
-      </td>
-      <td class='p-3 text-right w-10 whitespace-nowrap flex justify-end'>
-        <button onclick="remove('${m.moduleCode}')" class='text-red-500 hover:text-red-700 text-lg font-bold px-2'>✕</button>
-      </td>
-    `;
-    moduleList.appendChild(tr);
-  });
-  calc();
-}
-
-function calc(){
-  let p=0,m=0;
-  selected.forEach(x=>{
-    if(x.grade){p+=gradeMap[x.grade]*x.moduleCredit;m+=x.moduleCredit;}
-  });
-  gpaDisplay.textContent=m?(p/m).toFixed(2):"0.00";
-}
-
-function save(){
-  localStorage.setItem('modules',JSON.stringify(selected));
-  updateURL();
-}
-
-function toggleDark(){
-  document.documentElement.classList.toggle('dark');
-  localStorage.setItem('dark',document.documentElement.classList.contains('dark'));
-}
-
-(async()=>{
-  if(localStorage.getItem('dark')==='true')document.documentElement.classList.add('dark');
-  populateAY();
-  await loadModules();
-  loadFromURL();
-  if (!selected.length) selected = JSON.parse(localStorage.getItem('modules')||'[]');
-  render();
-})();
+(async()=>{if(localStorage.getItem('dark')==='true')document.documentElement.classList.add('dark');populateAY();await loadModules();loadFromURL();if(!selected.length)selected=JSON.parse(localStorage.getItem('modules')||'[]');render();})();
 </script>
 
 <script>
-function applyBottomPadding(){
-  const card = document.querySelector('[data-gpa-card]');
-  if(!card || !tableCard) return;
-  const isMobile = window.innerWidth < 1024;
-  if(isMobile){
-    tableCard.style.paddingBottom = (card.offsetHeight + 24) + 'px';
-  } else {
-    tableCard.style.paddingBottom = '';
-  }
-}
-window.addEventListener('resize', applyBottomPadding);
-window.addEventListener('load', applyBottomPadding);
+function applyBottomPadding(){const card=document.querySelector('[data-gpa-card]');if(!card)return;const isMobile=window.innerWidth<1024;if(isMobile)tableCard.style.paddingBottom=(card.offsetHeight+24)+'px';else tableCard.style.paddingBottom='';}
+window.addEventListener('resize',applyBottomPadding);
+window.addEventListener('load',applyBottomPadding);
 </script>
 
 </body>
