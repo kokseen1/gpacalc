@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NUSMods GPA Planner</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          nus: '#EF7C00'
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+</style>
+</head>
+
+<body class="bg-gradient-to-br from-orange-50 to-white dark:from-gray-900 dark:to-black min-h-screen transition">
+
+<div class="max-w-6xl mx-auto px-4 py-10">
+
+  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+    <div>
+      <h1 class="text-3xl font-bold text-nus tracking-tight">NUSMods GPA Planner</h1>
+      <p class="text-gray-500 dark:text-gray-400 text-sm">Fast CAP calculator</p>
+    </div>
+
+    <div class="flex gap-2 items-center">
+      <select id="aySelect" class="bg-white dark:bg-gray-800 border rounded-lg px-3 py-2 shadow-sm"></select>
+      <button onclick="toggleDark()" class="px-3 py-2 rounded-lg bg-gray-900 text-white dark:bg-white dark:text-black shadow">☀️</button>
+    </div>
+  </div>
+
+  <div class="relative mb-8">
+    <input id="search" type="text" placeholder="Search modules (CS1010, immunology...)"
+      class="w-full p-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm focus:ring-2 focus:ring-nus focus:outline-none text-lg bg-white dark:bg-gray-800" />
+
+    <div id="dropdown" class="absolute w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl mt-2 hidden max-h-72 overflow-y-auto shadow-lg z-20"></div>
+  </div>
+
+  <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur rounded-2xl shadow-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs uppercase tracking-wider">
+          <th class="p-3 text-left">Module</th>
+          <th class="p-3 text-left">Title</th>
+          <th class="p-3">MC</th>
+          <th class="p-3">Grade</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="moduleList"></tbody>
+    </table>
+
+  </div>
+
+  <div class="mt-8 flex justify-between items-center">
+    <div class="text-gray-500 dark:text-gray-400 text-sm">Weighted by module credits</div>
+    <div class="text-3xl font-bold text-nus">CAP <span id="gpa">0.00</span></div>
+  </div>
+
+</div>
+
+<script>
+let modules = [];
+let selected = JSON.parse(localStorage.getItem('modules') || '[]');
+
+const gradeMap = {
+  "A+": 5.0, "A": 5.0, "A-": 4.5,
+  "B+": 4.0, "B": 3.5, "B-": 3.0,
+  "C+": 2.5, "C": 2.0, "D+": 1.5,
+  "D": 1.0, "F": 0
+};
+
+const searchInput = document.getElementById('search');
+const dropdown = document.getElementById('dropdown');
+const moduleList = document.getElementById('moduleList');
+const gpaDisplay = document.getElementById('gpa');
+const aySelect = document.getElementById('aySelect');
+
+function getCurrentAY() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  return month >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
+}
+
+function populateAYOptions() {
+  const current = getCurrentAY();
+  const start = Number(current.split('-')[0]);
+
+  aySelect.innerHTML = '';
+
+  for (let i = 0; i < 4; i++) {
+    const ayStart = start - i;
+    const ay = `${ayStart}-${ayStart + 1}`;
+
+    const opt = document.createElement('option');
+    opt.value = ay;
+    opt.textContent = `AY ${ayStart}/${ayStart + 1}`;
+    if (ay === current) opt.selected = true;
+    aySelect.appendChild(opt);
+  }
+}
+
+async function loadModules() {
+  const ay = aySelect.value;
+  const res = await fetch(`https://api.nusmods.com/v2/${ay}/moduleInfo.json`);
+  modules = await res.json();
+}
+
+aySelect.onchange = loadModules;
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase();
+  dropdown.innerHTML = '';
+
+  if (!q) {
+    dropdown.classList.add('hidden');
+    return;
+  }
+
+  const results = modules
+    .filter(m => m.moduleCode.toLowerCase().includes(q) || m.title.toLowerCase().includes(q))
+    .slice(0, 8);
+
+  results.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'p-3 hover:bg-nus hover:text-white cursor-pointer transition rounded-xl mx-1 my-1';
+    div.innerHTML = `<div class="font-semibold">${m.moduleCode}</div><div class="text-xs opacity-80">${m.title}</div>`;
+    div.onclick = () => addModule(m);
+    dropdown.appendChild(div);
+  });
+
+  dropdown.classList.remove('hidden');
+});
+
+function addModule(m) {
+  if (selected.find(x => x.moduleCode === m.moduleCode)) return;
+  selected.push({ moduleCode: m.moduleCode, title: m.title, moduleCredit: Number(m.moduleCredit), grade: null });
+  save(); render();
+  dropdown.classList.add('hidden');
+  searchInput.value = '';
+}
+
+function removeModule(code) {
+  selected = selected.filter(m => m.moduleCode !== code);
+  save(); render();
+}
+
+function updateGrade(code, grade) {
+  const m = selected.find(x => x.moduleCode === code);
+  if (!m) return;
+  m.grade = grade;
+  save(); calculate();
+}
+
+function render() {
+  moduleList.innerHTML = '';
+
+  selected.forEach(m => {
+    const row = document.createElement('tr');
+    row.className = 'border-t border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700';
+
+    row.innerHTML = `
+      <td class="p-3 font-semibold">${m.moduleCode}</td>
+      <td class="p-3 text-gray-600 dark:text-gray-300">${m.title}</td>
+      <td class="p-3 text-center">${m.moduleCredit}</td>
+      <td class="p-3 text-center">
+        <select class="bg-gray-100 dark:bg-gray-700 rounded-lg px-2 py-1" onchange="updateGrade('${m.moduleCode}', this.value)">
+          <option value="">–</option>
+          ${Object.keys(gradeMap).map(g => `<option ${m.grade===g?'selected':''}>${g}</option>`).join('')}
+        </select>
+      </td>
+      <td class="p-3 text-center">
+        <button onclick="removeModule('${m.moduleCode}')" class="text-red-400">✕</button>
+      </td>
+    `;
+
+    moduleList.appendChild(row);
+  });
+
+  calculate();
+}
+
+function calculate() {
+  let pts = 0, mc = 0;
+  selected.forEach(m => {
+    if (m.grade) {
+      pts += gradeMap[m.grade] * m.moduleCredit;
+      mc += m.moduleCredit;
+    }
+  });
+
+  gpaDisplay.textContent = mc ? (pts / mc).toFixed(2) : '0.00';
+}
+
+function save() {
+  localStorage.setItem('modules', JSON.stringify(selected));
+}
+
+function toggleDark() {
+  document.documentElement.classList.toggle('dark');
+  localStorage.setItem('dark', document.documentElement.classList.contains('dark'));
+}
+
+(async () => {
+  if (localStorage.getItem('dark') === 'true') document.documentElement.classList.add('dark');
+  populateAYOptions();
+  await loadModules();
+  render();
+})();
+</script>
+
+</body>
+</html>
