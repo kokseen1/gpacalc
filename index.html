@@ -230,11 +230,52 @@ function render(){
 function calc(){
   let p=0,m=0;
   selected.forEach(x=>{
-    if(x.grade){p+=gradeMap[x.grade]*x.moduleCredit;m+=x.moduleCredit;}
+    if(x.grade){
+      p+=gradeMap[x.grade]*x.moduleCredit;
+      m+=x.moduleCredit;
+    }
   });
-  gpaDisplay.textContent=m?(p/m).toFixed(2):"0.00";
+
+  const cap = m ? (p/m) : 0;
+  gpaDisplay.textContent = m ? cap.toFixed(2) : "0.00";
+
+  updateHonours(cap);
 }
 
+function updateHonours(cap){
+  const gpaCard = document.querySelector('[data-gpa-card]');
+  if(!gpaCard) return;
+
+  let text = 'No Honours';
+  let gradient = 'from-gray-500 to-gray-600';
+
+  if(cap >= 4.5){
+    text = 'First Class Honours';
+    gradient = 'from-yellow-400 to-orange-500';
+  } else if(cap >= 4.0){
+    text = 'Second Upper Honours';
+    gradient = 'from-green-400 to-emerald-600';
+  } else if(cap >= 3.5){
+    text = 'Second Lower Honours';
+    gradient = 'from-blue-400 to-indigo-600';
+  } else if(cap >= 3.0){
+    text = 'Third Class Honours';
+    gradient = 'from-purple-400 to-pink-600';
+  }
+
+  // replace gradient safely
+  gpaCard.className = gpaCard.className.replace(/from-\S+ to-\S+/, gradient);
+
+  let honoursEl = document.getElementById('honoursText');
+  if(!honoursEl){
+    honoursEl = document.createElement('div');
+    honoursEl.id = 'honoursText';
+    honoursEl.className = 'text-sm mt-2 opacity-90';
+    gpaCard.appendChild(honoursEl);
+  }
+
+  honoursEl.textContent = text;
+}
 function save(){
   localStorage.setItem('modules',JSON.stringify(selected));
   updateURL();
@@ -272,3 +313,4 @@ window.addEventListener('load', applyBottomPadding);
 
 </body>
 </html>
+
